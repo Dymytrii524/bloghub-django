@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block title %}Вхід — BlogHub{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h3 class="text-center fw-bold mb-4">Вхід</h3>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">{{ form.username.label }}</label>
+            {{ form.username }}
+          </div>
+          <div class="mb-4">
+            <label class="form-label small fw-semibold">{{ form.password.label }}</label>
+            {{ form.password }}
+          </div>
+          {% if form.errors %}
+          <div class="alert alert-danger small py-2">Неправильний логін або пароль.</div>
+          {% endif %}
+          <button type="submit" class="btn btn-primary w-100">Увійти</button>
+        </form>
+        <hr>
+        <p class="text-center mb-0 small">Немає акаунту? <a href="{% url 'accounts:register' %}">Зареєструйтесь</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

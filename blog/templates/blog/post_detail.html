@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ post.title }} — BlogHub{% endblock %}
+
+{% block content %}
+<div class="row">
+  <div class="col-md-8 mx-auto">
+
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-3">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'blog:post_list' %}">Блог</a></li>
+        {% if post.category %}
+        <li class="breadcrumb-item"><a href="{{ post.category.get_absolute_url }}">{{ post.category.name }}</a></li>
+        {% endif %}
+        <li class="breadcrumb-item active" aria-current="page">{{ post.title|truncatechars:40 }}</li>
+      </ol>
+    </nav>
+
+    <!-- Post -->
+    <article>
+      {% if post.image %}
+      <img src="{{ post.image.url }}" class="img-fluid rounded mb-4" alt="{{ post.title }}">
+      {% endif %}
+
+      <div class="d-flex align-items-center gap-2 mb-2">
+        {% if post.category %}
+        <a href="{{ post.category.get_absolute_url }}" class="badge bg-primary text-decoration-none">{{ post.category.name }}</a>
+        {% endif %}
+        <small class="text-muted">{{ post.created_at|date:"d M Y, H:i" }}</small>
+        {% if post.updated_at != post.created_at %}
+        <small class="text-muted">(оновлено {{ post.updated_at|date:"d M Y" }})</small>
+        {% endif %}
+      </div>
+
+      <h1 class="fw-bold mb-3">{{ post.title }}</h1>
+
+      <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold" style="width:40px;height:40px">
+          {{ post.author.username|first|upper }}
+        </div>
+        <div>
+          <div class="fw-semibold">{{ post.author.get_full_name|default:post.author.username }}</div>
+          <small class="text-muted">@{{ post.author.username }}</small>
+        </div>
+
+        {% if user == post.author or user.is_staff %}
+        <div class="ms-auto d-flex gap-2">
+          <a href="{% url 'blog:post_edit' post.slug %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-pencil"></i> Редагувати
+          </a>
+          <a href="{% url 'blog:post_delete' post.slug %}" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-trash"></i> Видалити
+          </a>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="post-content mb-4" style="line-height:1.8;font-size:1.05rem">
+        {{ post.content|linebreaks }}
+      </div>
+
+      <!-- Like Button -->
+      <div class="d-flex align-items-center gap-3 mb-5 pb-3 border-bottom">
+        {% if user.is_authenticated %}
+        <button id="like-btn" class="btn {% if user_liked %}btn-danger{% else %}btn-outline-danger{% endif %}" data-slug="{{ post.slug }}">
+          <i class="bi bi-heart-fill"></i>
+          <span id="like-count">{{ post.likes_count }}</span> лайків
+        </button>
+        {% else %}
+        <span class="text-muted"><i class="bi bi-heart-fill text-danger"></i> {{ post.likes_count }} лайків</span>
+        {% endif %}
+        <span class="text-muted"><i class="bi bi-chat-fill"></i> {{ comments.count }} коментарів</span>
+      </div>
+
+      <!-- Comments -->
+      <section id="comments">
+        <h4 class="mb-4">Коментарі ({{ comments.count }})</h4>
+
+        {% if user.is_authenticated %}
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-body">
+            <h6 class="card-title mb-3">Залишити коментар</h6>
+            <form method="post">
+              {% csrf_token %}
+              {{ comment_form.content }}
+              <button type="submit" class="btn btn-primary mt-2">Надіслати</button>
+            </form>
+          </div>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+          <a href="{% url 'accounts:login' %}?next={{ request.path }}">Увійдіть</a>, щоб залишити коментар.
+        </div>
+        {% endif %}
+
+        {% for comment in comments %}
+        <div class="d-flex gap-3 mb-3">
+          <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center flex-shrink-0 fw-bold" style="width:36px;height:36px">
+            {{ comment.author.username|first|upper }}
+          </div>
+          <div class="flex-grow-1">
+            <div class="card border-0 bg-light">
+              <div class="card-body py-2 px-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <strong class="small">{{ comment.author.username }}</strong>
+                  <div class="d-flex align-items-center gap-2">
+                    <small class="text-muted">{{ comment.created_at|date:"d M Y, H:i" }}</small>
+                    {% if user == comment.author or user.is_staff %}
+                    <form method="post" action="{% url 'blog:comment_delete' comment.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Видалити">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    </form>
+                    {% endif %}
+                  </div>
+                </div>
+                <p class="mb-0 small">{{ comment.content|linebreaks }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% empty %}
+        <p class="text-muted">Коментарів ще немає. Будьте першим!</p>
+        {% endfor %}
+      </section>
+    </article>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('like-btn')?.addEventListener('click', function() {
+  const btn = this;
+  fetch(`/post/${btn.dataset.slug}/like/`, {
+    method: 'POST',
+    headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
+  })
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('like-count').textContent = data.count;
+    btn.className = data.liked ? 'btn btn-danger' : 'btn btn-outline-danger';
+  });
+});
+</script>
+{% endblock %}
